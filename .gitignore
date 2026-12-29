@@ -1,0 +1,23 @@
+# Build outputs
+build/
+*.apk
+*.dex
+*.class
+*.jar
+!gradle/wrapper/*.jar
+
+# Signing secrets (never commit!)
+*.keystore
+*.jks
+*.pk8
+*.pem
+*.p12
+local.properties
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.log
+.idea/
+.vscode/
