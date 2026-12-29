@@ -1,7 +1,5 @@
 package com.local.leicaeditor;
 
-import android.content.SharedPreferences;
-import android.os.Bundle;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XC_MethodReplacement;
@@ -11,7 +9,6 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage.LoadPackageParam;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -21,16 +18,11 @@ import java.util.Set;
 public class LeicaEditorHook implements IXposedHookLoadPackage {
     private static final String TAG = "[LeicaEditor] ";
     private static final String PKG_EDITOR = "com.miui.mediaeditor";
-    private static final String PKG_GALLERY = "com.miui.gallery";
 
     private static final Set<String> AI_MODELS = new HashSet<>(Arrays.asList(
             "INOUTPAINT", "ELIMINATE", "AUTO_ENHANCE",
             "MAGIC_MATTING", "IMAGE_BOKEH", "CHANGES_SKY",
             "AI_REMOVER", "MODULE_GLARE", "AI_COMPOSITION", "AIBEAUTIFY"
-    ));
-
-    private static final Set<String> LEGEND_DEVICES = new HashSet<>(Arrays.asList(
-            "madrid", "hongkong", "nezha"
     ));
 
     private static void log(String msg) {
@@ -43,10 +35,6 @@ public class LeicaEditorHook implements IXposedHookLoadPackage {
 
     @Override
     public void handleLoadPackage(LoadPackageParam lpparam) {
-        if (PKG_GALLERY.equals(lpparam.packageName)) {
-            hookGalleryCapabilityCache();
-            return;
-        }
         if (!PKG_EDITOR.equals(lpparam.packageName)) {
             return;
         }
@@ -57,39 +45,6 @@ public class LeicaEditorHook implements IXposedHookLoadPackage {
         hookWatermarks(cl);
         hookAdjustments(cl);
         hookAiGates(cl);
-        hookLegendary(cl);
-        hookGalleryProvider(cl);
-    }
-
-    private void hookGalleryCapabilityCache() {
-        try {
-            XposedHelpers.findAndHookMethod(
-                    "android.app.ContextImpl",
-                    null,
-                    "getSharedPreferences",
-                    String.class,
-                    int.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            if (!"media_editor_capabilities".equals(param.args[0])) return;
-                            Object res = param.getResult();
-                            if (!(res instanceof SharedPreferences)) return;
-                            SharedPreferences sp = (SharedPreferences) res;
-                            if (!sp.getBoolean("is_legend_available", false)
-                                    || !sp.getBoolean("is_xm_legend_available", false)) {
-                                sp.edit()
-                                        .putBoolean("is_legend_available", true)
-                                        .putBoolean("is_xm_legend_available", true)
-                                        .apply();
-                                log("Synced Gallery media_editor_capabilities: legend=true, xm_legend=true");
-                            }
-                        }
-                    });
-            log("Hooked Gallery media_editor_capabilities cache");
-        } catch (Throwable t) {
-            logErr("Gallery capability cache", t);
-        }
     }
 
     private void replaceReturnTrue(ClassLoader cl, String clsName, String methodName) {
@@ -255,7 +210,6 @@ public class LeicaEditorHook implements IXposedHookLoadPackage {
         replaceReturnTrue(cl, "dx.f", "a");  // AUTO_ENHANCE
         replaceReturnTrue(cl, "dx.g", "c");  // AI menu path check
         replaceReturnTrue(cl, "dx.j", "a");  // ID photo creation gate
-        replaceReturnTrue(cl, "dx.s", "a");  // XM_LEGEND
         // Disabled cloud-only gates that fail on EEA Global ROM (j1.a() == false):
         // dx.a.a (AI camera movement), dx.h0.a (VIRTUALIZATION / AI形象), dx.k.a (DEBLUR)
 
@@ -282,136 +236,6 @@ public class LeicaEditorHook implements IXposedHookLoadPackage {
             log("Hooked es.j.<init> (AI model catalog)");
         } catch (Throwable t) {
             logErr("es.j.<init>", t);
-        }
-    }
-
-    private void hookLegendary(ClassLoader cl) {
-        // 1. Register both LEGENDARY and LEGENDARY_MI recent-tasks fragments in d00.e.a()
-        try {
-            final Class<?> iEnum = XposedHelpers.findClass("p90.i", cl);
-            final Class<?> jReg = XposedHelpers.findClass("p90.j", cl);
-            final Class<?> lambdaIf = XposedHelpers.findClass("et0.a", cl);
-            final Class<?> wFrag = XposedHelpers.findClass("sz.w", cl);
-            final Constructor<?> wCtor = wFrag.getDeclaredConstructor();
-            final Method regMethod = jReg.getDeclaredMethod("a", iEnum, lambdaIf);
-            final Object legendary = Enum.valueOf((Class<Enum>) iEnum, "LEGENDARY");
-            final Object legendaryMi = Enum.valueOf((Class<Enum>) iEnum, "LEGENDARY_MI");
-            final Object factory = Proxy.newProxyInstance(
-                    cl,
-                    new Class<?>[]{lambdaIf},
-                    (proxy, method, args) -> {
-                        if ("d".equals(method.getName())) {
-                            return wCtor.newInstance();
-                        }
-                        if ("toString".equals(method.getName())) return "LeicaEditorFactory(sz.w)";
-                        if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
-                        if ("equals".equals(method.getName())) {
-                            return proxy == (args != null && args.length > 0 ? args[0] : null);
-                        }
-                        return null;
-                    });
-            Method initMethod = XposedHelpers.findClass("d00.e", cl).getDeclaredMethod("a");
-            XposedBridge.hookMethod(initMethod, new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        regMethod.invoke(null, legendary, factory);
-                        regMethod.invoke(null, legendaryMi, factory);
-                        log("Registered LEGENDARY & LEGENDARY_MI handlers");
-                    } catch (Throwable inner) {
-                        logErr("d00.e.a register", inner);
-                    }
-                }
-            });
-            log("Hooked d00.e.a");
-        } catch (Throwable t) {
-            logErr("d00.e.a", t);
-        }
-
-        // 2. Use dark Leica UI branding ("徕卡一瞬") by default
-        try {
-            Class<?> hCls = XposedHelpers.findClass("com.miui.mediaeditor.legendary.h", cl);
-            Field leicaField = hCls.getDeclaredField("b");
-            leicaField.setAccessible(true);
-            final Object leicaVal = leicaField.get(null);
-            Class<?> comp = XposedHelpers.findClass("com.miui.mediaeditor.legendary.h$a", cl);
-            Method m = comp.getDeclaredMethod("a");
-            XposedBridge.hookMethod(m, XC_MethodReplacement.returnConstant(leicaVal));
-            log("Hooked legendary.h$a.a -> LEICA");
-        } catch (Throwable t) {
-            logErr("legendary.h$a.a", t);
-        }
-
-        // 3. Adapt device name in CreateLegendV2TaskParams & PreCheckBillingParam to "madrid"
-        try {
-            Class<?> cls = XposedHelpers.findClass(
-                    "com.miui.mediaeditor.aigc.cloud.internal.legend.api.entity.CreateLegendV2TaskParams", cl);
-            Constructor<?> ctor = cls.getDeclaredConstructor(
-                    String.class, String.class, String.class, String.class, String.class,
-                    int.class, Float.class, Integer.class, Integer.class);
-            XposedBridge.hookMethod(ctor, new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) {
-                    String dev = (String) param.args[4];
-                    if (dev == null || !LEGEND_DEVICES.contains(dev)) {
-                        param.args[4] = "madrid";
-                    }
-                }
-            });
-            log("Hooked CreateLegendV2TaskParams.<init>");
-        } catch (Throwable t) {
-            logErr("CreateLegendV2TaskParams", t);
-        }
-
-        try {
-            Class<?> cls = XposedHelpers.findClass(
-                    "com.miui.mediaeditor.aicr.ai_points.internal.api.entity.PreCheckBillingParam", cl);
-            Constructor<?> ctor = cls.getDeclaredConstructor(
-                    String.class, String.class, int.class, String.class);
-            XposedBridge.hookMethod(ctor, new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) {
-                    String taskType = (String) param.args[3];
-                    String dev = (String) param.args[1];
-                    if ("legendV2".equals(taskType) && (dev == null || !LEGEND_DEVICES.contains(dev))) {
-                        param.args[1] = "madrid";
-                    }
-                }
-            });
-            log("Hooked PreCheckBillingParam.<init>");
-        } catch (Throwable t) {
-            logErr("PreCheckBillingParam", t);
-        }
-    }
-
-    private void hookGalleryProvider(ClassLoader cl) {
-        try {
-            XposedHelpers.findAndHookMethod(
-                    "com.miui.mediaeditor.provider.MediaEditorProviderForGallery",
-                    cl,
-                    "call",
-                    String.class,
-                    String.class,
-                    Bundle.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            Object res = param.getResult();
-                            if (!(res instanceof Bundle)) return;
-                            Bundle b = (Bundle) res;
-                            String method = (String) param.args[0];
-                            if ("method_is_legend_available".equals(method)
-                                    || "method_is_xm_legend_available".equals(method)) {
-                                b.putBoolean("key_common_is_available", true);
-                            } else if ("method_is_device_support_capabilities".equals(method)) {
-                                b.putBoolean("method_is_legend_available", true);
-                                b.putBoolean("method_is_xm_legend_available", true);
-                            }
-                        }
-                    });
-            log("Hooked MediaEditorProviderForGallery.call");
-        } catch (Throwable t) {
-            logErr("MediaEditorProviderForGallery.call", t);
         }
     }
 }

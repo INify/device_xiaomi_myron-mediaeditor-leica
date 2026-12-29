@@ -16,7 +16,7 @@ Lightweight Xposed / LSPosed / Vector module (`com.local.leicaeditor`) that unlo
 - **Host ROM:** HyperOS 4.0 (`OS4.0.1.0.XPMEUXM` / Android 17)
 - **Target App:** `com.miui.mediaeditor` **`2.10.43.3.6-global`** (obfuscated class names are version-specific)
 - **Framework:** Vector / LSPosed (`xposedminversion=93`, `minSdk=31`, `targetSdk=36`)
-- **Scope:** `com.miui.mediaeditor` (and `com.miui.gallery` for capability cache sync)
+- **Scope:** `com.miui.mediaeditor`
 
 ### What's Unlocked
 
@@ -32,7 +32,7 @@ Lightweight Xposed / LSPosed / Vector module (`com.local.leicaeditor`) that unlo
 ### Removed / Untouched
 - **Removed cloud-only AI hooks** (broken on EEA Global ROM where `j1.a() == false`): `dx.a.a` (AI camera movement / image-to-video), `dx.h0.a` (`VIRTUALIZATION` / AI portrait), `dx.k.a` (`DEBLUR`).
 - **Native `AI 超清` (`dx.o.b`):** Untouched (cloud queue/rate-limit behavior is server-side).
-- **Leica Moment (`徕卡一瞬`):** Hook stubs (`dx.s.a`, `hookLegendary`, `hookGalleryProvider`, `hookGalleryCapabilityCache`) are still present in [`LeicaEditorHook.java`](src/com/local/leicaeditor/LeicaEditorHook.java) untouched, though the entry does not surface on non-Ultra / EEA Global `myron`.
+- **Leica Moment (`徕卡一瞬`):** Removed (including `dx.s.a`, Legendary hooks, Gallery provider/cache hooks, and `com.miui.gallery` scope).
 
 ### Build
 
@@ -58,11 +58,10 @@ adb install --no-incremental -r build/leica-editor-unlock.apk
 ```
 
 1. Enable **Leica Gallery Editor Unlock** in LSPosed / Vector.
-2. Confirm scope includes **`com.miui.mediaeditor`** and **`com.miui.gallery`**.
-3. Force-stop both apps and reopen Gallery Editor:
+2. Confirm scope includes **`com.miui.mediaeditor`**.
+3. Force-stop Gallery Editor and reopen it:
    ```bash
    adb shell am force-stop com.miui.mediaeditor
-   adb shell am force-stop com.miui.gallery
    ```
 4. Check Xposed logs for `[LeicaEditor]` to confirm hooks loaded cleanly.
 
@@ -98,7 +97,7 @@ adb install --no-incremental -r build/leica-editor-unlock.apk
 - **宿主系统：** 澎湃 OS 4.0（`OS4.0.1.0.XPMEUXM` / Android 17）
 - **目标应用：** `com.miui.mediaeditor` **`2.10.43.3.6-global`**（混淆类名绑定版本，升级后可能失效）
 - **框架：** Vector / LSPosed（`xposedminversion=93`，`minSdk=31`，`targetSdk=36`）
-- **作用域：** `com.miui.mediaeditor`（以及用于能力缓存同步的 `com.miui.gallery`）
+- **作用域：** `com.miui.mediaeditor`
 
 ### 已解锁功能
 
@@ -114,7 +113,7 @@ adb install --no-incremental -r build/leica-editor-unlock.apk
 ### 已移除 / 未改动项
 - **已移除无效云端 AI hook**（EEA 国际版 `j1.a() == false` 不可用）：`dx.a.a`（图生视频/运镜）、`dx.h0.a`（`VIRTUALIZATION` / AI 形象）、`dx.k.a`（`DEBLUR`）。
 - **原生「AI 超清」（`dx.o.b`）：** 未改动（使用人数较多提示来自云端限制）。
-- **「徕卡一瞬」：** [`LeicaEditorHook.java`](src/com/local/leicaeditor/LeicaEditorHook.java) 中保留了原有实验性代码（`dx.s.a`、`hookLegendary`、`hookGalleryProvider`、`hookGalleryCapabilityCache`）未作改动，但在非 Ultra / EEA 国际版 `myron` 上不显示入口。
+- **「徕卡一瞬」：** 已移除（包括 `dx.s.a`、Legendary 相关 Hook、Gallery Provider/缓存同步及 `com.miui.gallery` 作用域）。
 
 ### 构建方法
 
@@ -140,11 +139,10 @@ adb install --no-incremental -r build/leica-editor-unlock.apk
 ```
 
 1. 在 LSPosed / Vector 中启用 **Leica Gallery Editor Unlock**。
-2. 确认作用域勾选 **`com.miui.mediaeditor`** 与 **`com.miui.gallery`**。
-3. 强行停止相册与相册编辑后重新打开：
+2. 确认作用域勾选 **`com.miui.mediaeditor`**。
+3. 强行停止相册编辑后重新打开：
    ```bash
    adb shell am force-stop com.miui.mediaeditor
-   adb shell am force-stop com.miui.gallery
    ```
 4. 查看 Xposed 日志中的 `[LeicaEditor]` 标签确认所有 Hook 生效。
 

@@ -2,6 +2,5 @@
 <resources>
     <string-array name="xposed_scope">
         <item>com.miui.mediaeditor</item>
-        <item>com.miui.gallery</item>
     </string-array>
 </resources>
