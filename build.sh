@@ -51,9 +51,9 @@ javac -source 11 -target 11 -cp "$PLATFORM_JAR" -d build/stubs_classes \
   stubs/de/robv/android/xposed/callbacks/*.java
 
 javac -source 11 -target 11 -cp "$PLATFORM_JAR:build/stubs_classes" -d build/classes \
-  src/com/local/leicaeditor/LeicaEditorHook.java
+  src/io/github/inify/mediaeditorunlock/HookEntry.java
 
-"$BT/d8" --min-api 31 --lib "$PLATFORM_JAR" --output build/dex build/classes/com/local/leicaeditor/*.class
+"$BT/d8" --min-api 31 --lib "$PLATFORM_JAR" --output build/dex build/classes/io/github/inify/mediaeditorunlock/*.class
 
 "$BT/aapt2" compile --dir res -o build/res_compiled/res.zip
 "$BT/aapt2" link \
